@@ -1,0 +1,58 @@
+name: CI Pipeline
+
+on:
+  push:
+    branches: [main, demo-fail]
+  pull_request:
+    branches: [main]
+
+defaults:
+  run:
+    working-directory: app
+
+jobs:
+  # ---------- Stage 1: Code Quality Gate ----------
+  code-quality:
+    name: Code Quality (ESLint)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install dependencies
+        run: npm install
+      - name: Run lint
+        run: npm run lint
+
+  # ---------- Stage 2: Security Scan Gate ----------
+  # Only runs if code-quality passed -> proves the gate blocks progress
+  security-scan:
+    name: Security Scan (npm audit)
+    runs-on: ubuntu-latest
+    needs: code-quality
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install dependencies
+        run: npm install
+      - name: Run security audit
+        run: npm audit --audit-level=high
+
+  # ---------- Stage 3: Unit Tests ----------
+  # Only runs if both quality and security gates passed
+  unit-tests:
+    name: Unit Tests (Jest)
+    runs-on: ubuntu-latest
+    needs: security-scan
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install dependencies
+        run: npm install
+      - name: Run tests
+        run: npm test
